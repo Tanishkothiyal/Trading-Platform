@@ -1,0 +1,70 @@
+/* Shared theme tokens (Zerodha blue) */
+:root {
+  --brand: #387ed1;
+  --brand-dark: #2f6fb8;
+  --text: #424242;
+  --muted: #68758a;
+  --border: #dce4ee;
+  --danger: #c62828;
+  --page-bg: #f4f8fd;
+  --radius: 8px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+.nav-item {
+  margin-left:30px;
+}
+
+a{
+  text-decoration:none;
+}
+
+footer .links a{
+  color: #666;
+}
+
+#supportHero {
+  background-color: rgb(56,126,209);
+  color:white;
+}
+
+#supportWrapper {
+  display:flex;
+  justify-content:space-between;
+  margin: 0 400px;
+}
+
+#supportHero a {
+  color:white;
+}
+
+#supportHero input{
+  padding: 20px 200px;
+  width:100;
+  border-radius:10px;
+  border:null;
+}
+
+#content {
+  margin-left:21rem !important;
+}
+

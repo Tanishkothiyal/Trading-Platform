@@ -25,7 +25,7 @@ const authenticate = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.TOKEN_KEY);
-    const user = await User.findById(decoded.id).select("email username");
+    const user = await User.findById(decoded.id).select("email username createdAt");
 
     if (!user) {
       return res.status(401).json({

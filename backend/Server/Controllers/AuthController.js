@@ -29,6 +29,7 @@ const publicUser = (user) => ({
   id: user._id,
   email: user.email,
   username: user.username,
+  createdAt: user.createdAt,
 });
 
 const sendToken = (res, user, statusCode, message) => {

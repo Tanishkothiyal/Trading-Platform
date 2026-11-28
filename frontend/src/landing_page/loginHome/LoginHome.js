@@ -4,7 +4,18 @@ import axios from "axios";
 import { toast } from "react-toastify";
 
 import "../auth/Auth.css";
-import { API_BASE_URL, getErrorMessage } from "../auth/authUtils";
+import { API_BASE_URL, getErrorMessage, redirectToDashboard } from "../auth/authUtils";
+
+const formatDate = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
 
 const LoginHome = () => {
   const navigate = useNavigate();
@@ -85,9 +96,32 @@ const LoginHome = () => {
               </div>
               <h1>Welcome, {user?.username || "investor"}!</h1>
               <p>You are successfully signed in to your Zerodha account.</p>
-              <span className="account-card__email">{user?.email}</span>
+
+              <dl className="account-details">
+                <div className="account-details__row">
+                  <dt>Username</dt>
+                  <dd>{user?.username || "—"}</dd>
+                </div>
+                <div className="account-details__row">
+                  <dt>Email address</dt>
+                  <dd>{user?.email || "—"}</dd>
+                </div>
+                <div className="account-details__row">
+                  <dt>Member since</dt>
+                  <dd>{formatDate(user?.createdAt)}</dd>
+                </div>
+              </dl>
+
               <div className="account-actions">
-                <Link className="auth-submit" to="/">
+                <button
+                  className="auth-submit"
+                  type="button"
+                  onClick={() => redirectToDashboard()}
+                >
+                  <i className="fa fa-line-chart" aria-hidden="true" />
+                  Open dashboard
+                </button>
+                <Link className="auth-submit auth-submit--ghost" to="/">
                   Continue to website
                 </Link>
                 <button

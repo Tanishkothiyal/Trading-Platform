@@ -547,6 +547,47 @@
   font-size: 0.8rem;
 }
 
+.account-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 24px 0 0;
+  padding: 0;
+  border: 1px solid #e5ecf5;
+  border-radius: 12px;
+  background: #fbfdff;
+  text-align: left;
+}
+
+.account-details__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef3f9;
+}
+
+.account-details__row:last-child {
+  border-bottom: 0;
+}
+
+.account-details dt {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted, #68758a);
+}
+
+.account-details dd {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text, #424242);
+  text-align: right;
+  word-break: break-word;
+}
+
 .account-actions {
   display: flex;
   flex-wrap: wrap;

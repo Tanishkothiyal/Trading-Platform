@@ -1,4 +1,5 @@
 import {
+  getDashboardUrl,
   getErrorMessage,
   getPasswordStrength,
   validateLogin,
@@ -72,6 +73,16 @@ describe("getPasswordStrength", () => {
       label: "Strong",
       tone: "strong",
     });
+  });
+});
+
+describe("getDashboardUrl", () => {
+  test("points to the dashboard root by default", () => {
+    expect(getDashboardUrl()).toBe("http://localhost:3001");
+  });
+
+  test("appends a requested dashboard path", () => {
+    expect(getDashboardUrl("/orders")).toBe("http://localhost:3001/orders");
   });
 });
 

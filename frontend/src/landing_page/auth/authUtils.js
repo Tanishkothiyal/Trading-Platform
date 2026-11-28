@@ -1,6 +1,11 @@
 // Shared configuration and validation for the login/signup pages.
 const API_BASE_URL = (process.env.REACT_APP_API_URL || "http://localhost:3002").replace(/\/$/, "");
 
+// The trading dashboard is a separate app. Point this at its URL in production.
+const DASHBOARD_URL = (
+  process.env.REACT_APP_DASHBOARD_URL || "http://localhost:3001"
+).replace(/\/+$/, "");
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,30}$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -64,6 +69,22 @@ const validateSignup = (values = {}) => {
   return errors;
 };
 
+const getDashboardUrl = (path = "/") => {
+  const suffix = String(path || "/")
+    .trim()
+    .replace(/^\/+/, "");
+
+  return suffix ? `${DASHBOARD_URL}/${suffix}` : DASHBOARD_URL;
+};
+
+// Use a full-page redirect because the dashboard lives on a different origin.
+const redirectToDashboard = (path = "/") => {
+  const target = getDashboardUrl(path);
+  if (typeof window !== "undefined" && window.location) {
+    window.location.replace(target);
+  }
+};
+
 const getPasswordStrength = (password) => {
   if (!password) return { score: 0, label: "", tone: "" };
 
@@ -102,6 +123,7 @@ const getErrorMessage = (
 
 export {
   API_BASE_URL,
+  DASHBOARD_URL,
   EMAIL_PATTERN,
   USERNAME_PATTERN,
   MIN_PASSWORD_LENGTH,
@@ -109,5 +131,7 @@ export {
   validateLogin,
   validateSignup,
   getPasswordStrength,
+  getDashboardUrl,
+  redirectToDashboard,
   getErrorMessage,
 };

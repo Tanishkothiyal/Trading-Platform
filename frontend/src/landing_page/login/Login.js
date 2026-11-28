@@ -67,6 +67,8 @@ const Login = () => {
 
       toast.success(data?.message || "Welcome back!");
       setValues(EMPTY_FORM);
+      // Show the signed-in details on the frontend before the user continues
+      // to the trading dashboard.
       navigate("/loginhome", { replace: true });
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to log in. Please try again."));

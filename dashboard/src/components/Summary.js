@@ -1,10 +1,15 @@
 import React from "react";
 
+import { useAuth } from "./AuthContext";
+
 const Summary = () => {
+  const { user } = useAuth();
+
   return (
     <>
       <div className="username">
-        <h6>Hi, User!</h6>
+        <h6>Hi, {user?.username || "User"}!</h6>
+        {user?.email ? <p className="user-email">{user.email}</p> : null}
         <hr className="divider" />
       </div>
 

@@ -3,6 +3,7 @@ const { HoldingsModel } = require("../../model/HoldingsModel");
 const { OrdersModel } = require("../../model/OrdersModel");
 const { ProductsModel } = require("../../model/ProductsModel");
 const priceService = require("../services/priceService");
+const { withMongoRetry } = require("../util/mongoErrors");
 
 const DEFAULT_FUNDS = 100000;
 const SYMBOL_PATTERN = /^[A-Z0-9&._-]{1,20}$/;
@@ -19,10 +20,13 @@ const fail = (res, message, status = 400, data = null) =>
 
 // Users created before the wallet feature have no funds field. Fill it in the
 // first time they touch a trading endpoint, instead of requiring a migration.
+// The update is idempotent, so a transient network error can be retried safely.
 const ensureFunds = async (userId) => {
-  await User.updateOne(
-    { _id: userId, $or: [{ funds: { $exists: false } }, { funds: null }] },
-    { $set: { funds: DEFAULT_FUNDS } }
+  await withMongoRetry(() =>
+    User.updateOne(
+      { _id: userId, $or: [{ funds: { $exists: false } }, { funds: null }] },
+      { $set: { funds: DEFAULT_FUNDS } }
+    )
   );
 };
 
@@ -368,12 +372,14 @@ const buildHoldingRows = (holdings, quotes) => {
 };
 
 const getHoldings = async (req, res) => {
-  const holdings = await HoldingsModel.find({
-    userId: req.user._id,
-    qty: { $gt: 0 },
-  })
-    .sort({ symbol: 1 })
-    .lean();
+  const holdings = await withMongoRetry(() =>
+    HoldingsModel.find({
+      userId: req.user._id,
+      qty: { $gt: 0 },
+    })
+      .sort({ symbol: 1 })
+      .lean()
+  );
 
   const quotes = await priceService.getQuotes(
     holdings.map((holding) => holding.symbol)
@@ -401,11 +407,17 @@ const getHoldings = async (req, res) => {
 const getFunds = async (req, res) => {
   await ensureFunds(req.user._id);
 
-  const user = await User.findById(req.user._id).select("funds").lean();
-  const holdings = await HoldingsModel.find({
-    userId: req.user._id,
-    qty: { $gt: 0 },
-  }).lean();
+  const [user, holdings] = await Promise.all([
+    withMongoRetry(() =>
+      User.findById(req.user._id).select("funds").lean()
+    ),
+    withMongoRetry(() =>
+      HoldingsModel.find({
+        userId: req.user._id,
+        qty: { $gt: 0 },
+      }).lean()
+    ),
+  ]);
 
   const quotes = await priceService.getQuotes(
     holdings.map((holding) => holding.symbol)
@@ -445,14 +457,16 @@ const getOrders = async (req, res) => {
   );
   const filter = { userId: req.user._id };
 
-  const [orders, total] = await Promise.all([
-    OrdersModel.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    OrdersModel.countDocuments(filter),
-  ]);
+  const [orders, total] = await withMongoRetry(() =>
+    Promise.all([
+      OrdersModel.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      OrdersModel.countDocuments(filter),
+    ])
+  );
 
   return ok(
     res,
@@ -470,9 +484,11 @@ const getOrders = async (req, res) => {
 };
 
 const getPositions = async (req, res) => {
-  const positions = await ProductsModel.find({ userId: req.user._id })
-    .sort({ name: 1 })
-    .lean();
+  const positions = await withMongoRetry(() =>
+    ProductsModel.find({ userId: req.user._id })
+      .sort({ name: 1 })
+      .lean()
+  );
 
   return ok(res, { positions }, "Positions loaded.");
 };
@@ -510,11 +526,17 @@ const getQuotes = async (req, res) => {
 const getPortfolioSummary = async (req, res) => {
   await ensureFunds(req.user._id);
 
-  const user = await User.findById(req.user._id).select("funds").lean();
-  const holdings = await HoldingsModel.find({
-    userId: req.user._id,
-    qty: { $gt: 0 },
-  }).lean();
+  const [user, holdings] = await Promise.all([
+    withMongoRetry(() =>
+      User.findById(req.user._id).select("funds").lean()
+    ),
+    withMongoRetry(() =>
+      HoldingsModel.find({
+        userId: req.user._id,
+        qty: { $gt: 0 },
+      }).lean()
+    ),
+  ]);
 
   const quotes = await priceService.getQuotes(
     holdings.map((holding) => holding.symbol)

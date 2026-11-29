@@ -1,6 +1,7 @@
 require("dotenv").config({ quiet: true });
 const jwt = require("jsonwebtoken");
 const User = require("../Models/UserModel");
+const { isTransientMongoError, withMongoRetry } = require("../util/mongoErrors");
 
 // The JWT is stored in an httpOnly cookie, but a Bearer token is also accepted
 // so the API can be used by non-browser clients.
@@ -25,8 +26,8 @@ const authenticate = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.TOKEN_KEY);
-    const user = await User.findById(decoded.id).select(
-      "email username createdAt funds"
+    const user = await withMongoRetry(() =>
+      User.findById(decoded.id).select("email username createdAt funds")
     );
 
     if (!user) {
@@ -39,6 +40,10 @@ const authenticate = async (req, res, next) => {
     req.user = user;
     return next();
   } catch (error) {
+    // A database blip must not look like a bad session, otherwise the user is
+    // logged out and has to sign in again for no reason.
+    if (isTransientMongoError(error)) return next(error);
+
     const expired = error && error.name === "TokenExpiredError";
     return res.status(401).json({
       success: false,
@@ -50,7 +55,7 @@ const authenticate = async (req, res, next) => {
 };
 
 // Controller: kept for backwards compatibility with the existing /verify route.
-const userVerification = async (req, res) => {
+const userVerification = async (req, res, next) => {
   const token = getToken(req);
 
   if (!token) {
@@ -63,7 +68,9 @@ const userVerification = async (req, res) => {
 
   try {
     const decoded = jwt.verify(token, process.env.TOKEN_KEY);
-    const user = await User.findById(decoded.id).select("email username");
+    const user = await withMongoRetry(() =>
+      User.findById(decoded.id).select("email username")
+    );
 
     if (!user) {
       return res.status(401).json({
@@ -80,6 +87,8 @@ const userVerification = async (req, res) => {
       email: user.email,
     });
   } catch (error) {
+    if (isTransientMongoError(error)) return next(error);
+
     return res.status(401).json({
       status: false,
       success: false,

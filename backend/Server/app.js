@@ -5,6 +5,10 @@ const helmet = require("helmet");
 
 const authRoute = require("./Routes/AuthRoute");
 const tradeRoute = require("./Routes/TradeRoute");
+const {
+  isTransientMongoError,
+  describeMongoError,
+} = require("./util/mongoErrors");
 
 const app = express();
 
@@ -53,8 +57,27 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
-  console.error("Unhandled API error:", error);
   if (res.headersSent) return next(error);
+
+  // Atlas occasionally resets an idle connection (ECONNRESET), which clears the
+  // driver's connection pool. That is a temporary outage, not a server bug, so
+  // answer 503 and let the client retry instead of logging a scary stack trace.
+  if (isTransientMongoError(error)) {
+    console.warn(
+      `Database temporarily unavailable on ${req.method} ${req.originalUrl}: ${describeMongoError(
+        error
+      )}`
+    );
+    return res.status(503).json({
+      success: false,
+      message:
+        "The database is temporarily unavailable. Please try again in a moment.",
+      data: null,
+      retryable: true,
+    });
+  }
+
+  console.error("Unhandled API error:", error);
   return res.status(error.status || 500).json({
     success: false,
     message: error.status

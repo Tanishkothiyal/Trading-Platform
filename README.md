@@ -348,6 +348,9 @@ data you want to keep.
 - Empty portfolio: funds, holdings, and summary pages show zero/empty states.
 - Expired session: dashboard redirects to the marketing site login page.
 - Invalid symbol/qty/mode/order type: `400` with a clear message, no order row.
+- Atlas `ECONNRESET` / "connection pool cleared" blips: the driver retries,
+  idempotent reads retry with backoff, and an exhausted retry returns `503` with
+  `retryable: true` instead of a `500` or a spurious logout.
 
 ---
 

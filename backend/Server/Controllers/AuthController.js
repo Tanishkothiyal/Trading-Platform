@@ -1,6 +1,7 @@
 const User = require("../Models/UserModel");
 const { createSecretToken } = require("../util/SecretToken");
 const { seedNewUser } = require("../services/seedService");
+const { withMongoRetry, isTransientMongoError } = require("../util/mongoErrors");
 const bcrypt = require("bcryptjs");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -55,7 +56,7 @@ const handleDuplicateKeyError = (error, res) => {
   });
 };
 
-module.exports.Signup = async (req, res) => {
+module.exports.Signup = async (req, res, next) => {
   try {
     const body = req.body || {};
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -80,7 +81,7 @@ module.exports.Signup = async (req, res) => {
       return res.status(400).json({ success: false, message: errors.join(" ") });
     }
 
-    const existingEmail = await User.findOne({ email });
+    const existingEmail = await withMongoRetry(() => User.findOne({ email }));
     if (existingEmail) {
       return res.status(409).json({
         success: false,
@@ -88,7 +89,9 @@ module.exports.Signup = async (req, res) => {
       });
     }
 
-    const existingUsername = await User.findOne({ username });
+    const existingUsername = await withMongoRetry(() =>
+      User.findOne({ username })
+    );
     if (existingUsername) {
       return res.status(409).json({
         success: false,
@@ -120,6 +123,9 @@ module.exports.Signup = async (req, res) => {
       });
     }
 
+    // Let the global handler turn a database outage into a 503.
+    if (isTransientMongoError(error)) return next(error);
+
     console.error("Signup Error:", error);
     return res.status(500).json({
       success: false,
@@ -128,7 +134,7 @@ module.exports.Signup = async (req, res) => {
   }
 };
 
-module.exports.Login = async (req, res) => {
+module.exports.Login = async (req, res, next) => {
   try {
     const body = req.body || {};
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -142,7 +148,9 @@ module.exports.Login = async (req, res) => {
     }
 
     // select("+password") is required because the field is select: false.
-    const user = await User.findOne({ email }).select("+password");
+    const user = await withMongoRetry(() =>
+      User.findOne({ email }).select("+password")
+    );
 
     // Use the same message for both cases so accounts can't be enumerated.
     if (!user) {
@@ -162,6 +170,8 @@ module.exports.Login = async (req, res) => {
 
     return sendToken(res, user, 200, "Logged in successfully. Welcome back!");
   } catch (error) {
+    if (isTransientMongoError(error)) return next(error);
+
     console.error("Login Error:", error);
     return res.status(500).json({
       success: false,

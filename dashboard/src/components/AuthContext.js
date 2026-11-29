@@ -5,9 +5,9 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import axios from "axios";
 
-import { API_BASE_URL, redirectToLogin } from "../auth";
+import api from "../api";
+import { redirectToLogin } from "../auth";
 
 const AuthContext = createContext({
   user: null,
@@ -27,10 +27,7 @@ export const AuthProvider = ({ children }) => {
     const loadSession = async () => {
       try {
         // The JWT is stored in an httpOnly cookie, so the backend must confirm it.
-        const { data } = await axios.get(`${API_BASE_URL}/me`, {
-          withCredentials: true,
-          timeout: 15000,
-        });
+        const { data } = await api.get("/me");
 
         if (!active) return;
 
@@ -64,11 +61,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = useCallback(async () => {
     try {
-      await axios.post(
-        `${API_BASE_URL}/logout`,
-        {},
-        { withCredentials: true, timeout: 15000 }
-      );
+      await api.post("/logout");
     } finally {
       setUser(null);
       redirectToLogin();

@@ -1,11 +1,6 @@
-import React, { useState, useContext } from "react";
-
-import axios from "axios";
-
-import GeneralContext from "./GeneralContext";
+import React, { useContext, useEffect, useState } from "react";
 
 import { Tooltip, Grow } from "@mui/material";
-
 import {
   BarChartOutlined,
   KeyboardArrowDown,
@@ -13,65 +8,54 @@ import {
   MoreHoriz,
 } from "@mui/icons-material";
 
+import api, { getApiError } from "../api";
+import { formatMoney, formatPercent } from "../format";
 import { watchlist } from "../data/data";
-import { DoughnutChart } from "./DoughnoutChart";
+import GeneralContext from "./GeneralContext";
 
-const labels = watchlist.map((subArray) => subArray["name"]);
+const SYMBOLS = watchlist.map((stock) => stock.name);
+const POLL_INTERVAL_MS = 15000;
 
 const WatchList = () => {
-  const data = {
-    labels,
-    datasets: [
-      {
-        label: "Price",
-        data: watchlist.map((stock) => stock.price),
-        backgroundColor: [
-          "rgba(255, 99, 132, 0.5)",
-          "rgba(54, 162, 235, 0.5)",
-          "rgba(255, 206, 86, 0.5)",
-          "rgba(75, 192, 192, 0.5)",
-          "rgba(153, 102, 255, 0.5)",
-          "rgba(255, 159, 64, 0.5)",
-        ],
-        borderColor: [
-          "rgba(255, 99, 132, 1)",
-          "rgba(54, 162, 235, 1)",
-          "rgba(255, 206, 86, 1)",
-          "rgba(75, 192, 192, 1)",
-          "rgba(153, 102, 255, 1)",
-          "rgba(255, 159, 64, 1)",
-        ],
-        borderWidth: 1,
-      },
-    ],
-  };
+  const [quotes, setQuotes] = useState({});
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
 
-  // export const data = {
-  //   labels: ["Red", "Blue", "Yellow", "Green", "Purple", "Orange"],
-  // datasets: [
-  //   {
-  //     label: "# of Votes",
-  //     data: [12, 19, 3, 5, 2, 3],
-  //     backgroundColor: [
-  //       "rgba(255, 99, 132, 0.2)",
-  //       "rgba(54, 162, 235, 0.2)",
-  //       "rgba(255, 206, 86, 0.2)",
-  //       "rgba(75, 192, 192, 0.2)",
-  //       "rgba(153, 102, 255, 0.2)",
-  //       "rgba(255, 159, 64, 0.2)",
-  //     ],
-  //     borderColor: [
-  //       "rgba(255, 99, 132, 1)",
-  //       "rgba(54, 162, 235, 1)",
-  //       "rgba(255, 206, 86, 1)",
-  //       "rgba(75, 192, 192, 1)",
-  //       "rgba(153, 102, 255, 1)",
-  //       "rgba(255, 159, 64, 1)",
-  //     ],
-  //     borderWidth: 1,
-  //   },
-  // ],
-  // };
+  useEffect(() => {
+    let active = true;
+
+    const loadQuotes = async () => {
+      try {
+        const { data } = await api.get("/quotes", {
+          params: { symbols: SYMBOLS.join(",") },
+        });
+        if (!active) return;
+
+        const nextQuotes = {};
+        (data?.data?.quotes || []).forEach((quote) => {
+          nextQuotes[quote.symbol] = quote;
+        });
+        setQuotes(nextQuotes);
+        setError("");
+      } catch (requestError) {
+        if (active) {
+          setError(getApiError(requestError, "Live prices are unavailable."));
+        }
+      }
+    };
+
+    loadQuotes();
+    const timer = window.setInterval(loadQuotes, POLL_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const filtered = watchlist.filter((stock) =>
+    stock.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
 
   return (
     <div className="watchlist-container">
@@ -80,94 +64,102 @@ const WatchList = () => {
           type="text"
           name="search"
           id="search"
-          placeholder="Search eg:infy, bse, nifty fut weekly, gold mcx"
+          placeholder="Search eg: infy, tcs, reliance"
           className="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
-        <span className="counts"> {watchlist.length} / 50</span>
+        <span className="counts"> {filtered.length} / 50</span>
       </div>
 
-      <ul className="list">
-        {watchlist.map((stock, index) => {
-          return <WatchListItem stock={stock} key={index} />;
-        })}
-      </ul>
+      {error ? <p className="inline-error watchlist-error">{error}</p> : null}
 
-      <DoughnutChart data={data} />
+      <ul className="list">
+        {filtered.map((stock) => (
+          <WatchListItem
+            stock={stock}
+            quote={quotes[stock.name]}
+            key={stock.name}
+          />
+        ))}
+      </ul>
     </div>
   );
 };
 
 export default WatchList;
 
-const WatchListItem = ({ stock }) => {
+const WatchListItem = ({ stock, quote }) => {
   const [showWatchlistActions, setShowWatchlistActions] = useState(false);
 
-  const handleMouseEnter = (e) => {
-    setShowWatchlistActions(true);
-  };
-
-  const handleMouseLeave = (e) => {
-    setShowWatchlistActions(false);
-  };
+  const displayPrice = Number(quote?.price ?? stock.price);
+  const changePercent = Number(
+    quote?.changePercent ?? Number.parseFloat(stock.percent)
+  );
+  const isDown = changePercent < 0;
 
   return (
-    <li onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+    <li
+      onMouseEnter={() => setShowWatchlistActions(true)}
+      onMouseLeave={() => setShowWatchlistActions(false)}
+    >
       <div className="item">
-        <p className={stock.isDown ? "down" : "up"}>{stock.name}</p>
-        <div className="itemInfo">
-          <span className="percent">{stock.percent}</span>
-          {stock.isDown ? (
+        <p className={isDown ? "down" : "up"}>{stock.name}</p>
+        <div className="item-info">
+          <span
+            className={isDown ? "down" : "up"}
+            title={quote?.stale ? "Cached price" : "Delayed live price"}
+          >
+            {formatPercent(changePercent)}
+          </span>
+          {isDown ? (
             <KeyboardArrowDown className="down" />
           ) : (
-            <KeyboardArrowUp className="down" />
+            <KeyboardArrowUp className="up" />
           )}
-          <span className="price">{stock.price}</span>
+          <span className="price" title={quote?.stale ? "Cached" : "Live"}>
+            {formatMoney(displayPrice)}
+          </span>
         </div>
       </div>
-      {showWatchlistActions && <WatchListActions uid={stock.name} />}
+      {showWatchlistActions ? (
+        <WatchListActions uid={stock.name} price={displayPrice} />
+      ) : null}
     </li>
   );
 };
 
-const WatchListActions = ({ uid }) => {
-  const generalContext = useContext(GeneralContext);
-
-  const handleBuyClick = () => {
-    generalContext.openBuyWindow(uid);
-  };
+const WatchListActions = ({ uid, price }) => {
+  const { openOrderWindow } = useContext(GeneralContext);
 
   return (
     <span className="actions">
       <span>
-        <Tooltip
-          title="Buy (B)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-          onClick={handleBuyClick}
-        >
-          <button className="buy">Buy</button>
+        <Tooltip title="Buy (B)" placement="top" arrow TransitionComponent={Grow}>
+          <button
+            type="button"
+            className="buy"
+            onClick={() => openOrderWindow(uid, "BUY", price)}
+          >
+            Buy
+          </button>
         </Tooltip>
-        <Tooltip
-          title="Sell (S)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-        >
-          <button className="sell">Sell</button>
+        <Tooltip title="Sell (S)" placement="top" arrow TransitionComponent={Grow}>
+          <button
+            type="button"
+            className="sell"
+            onClick={() => openOrderWindow(uid, "SELL", price)}
+          >
+            Sell
+          </button>
         </Tooltip>
-        <Tooltip
-          title="Analytics (A)"
-          placement="top"
-          arrow
-          TransitionComponent={Grow}
-        >
-          <button className="action">
+        <Tooltip title="Analytics (A)" placement="top" arrow TransitionComponent={Grow}>
+          <button type="button" className="action">
             <BarChartOutlined className="icon" />
           </button>
         </Tooltip>
         <Tooltip title="More" placement="top" arrow TransitionComponent={Grow}>
-          <button className="action">
+          <button type="button" className="action">
             <MoreHoriz className="icon" />
           </button>
         </Tooltip>

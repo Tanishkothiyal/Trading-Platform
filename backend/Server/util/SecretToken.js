@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 const jwt = require("jsonwebtoken");
 
 const TOKEN_EXPIRY_SECONDS = 3 * 24 * 60 * 60;

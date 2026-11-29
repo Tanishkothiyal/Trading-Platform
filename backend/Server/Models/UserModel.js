@@ -20,9 +20,12 @@ const userSchema = new mongoose.Schema(
       required: [true, "Your password is required"],
       select: false,
     },
-    createdSt: {
-      type: Date,
-      default: Date.now,
+    // Paper-trading wallet. Orders debit/credit this value; it is never taken
+    // from the request body.
+    funds: {
+      type: Number,
+      default: 100000,
+      min: 0,
     },
   },
   { timestamps: true }

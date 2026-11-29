@@ -5,10 +5,11 @@ const {
   Me,
 } = require("../Controllers/AuthController");
 const { userVerification, authenticate } = require("../Middlewares/AuthMiddleware");
+const { authLimiter } = require("../Middlewares/rateLimiters");
 const router = require("express").Router();
 
-router.post("/signup", Signup);
-router.post("/login", Login);
+router.post("/signup", authLimiter, Signup);
+router.post("/login", authLimiter, Login);
 router.post("/logout", Logout);
 router.get("/me", authenticate, Me);
 router.post("/verify", userVerification);

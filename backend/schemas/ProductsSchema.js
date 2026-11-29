@@ -1,6 +1,15 @@
-const {Schema} = require('mongoose');
+const { Schema } = require("mongoose");
 
-const ProductsSchema = new Schema({
+// The "Products" collection is the existing positions store. Each row now
+// belongs to a single user so positions can no longer leak between accounts.
+const ProductsSchema = new Schema(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
     product: String,
     name: String,
     qty: Number,
@@ -9,6 +18,8 @@ const ProductsSchema = new Schema({
     net: String,
     day: String,
     isLoss: Boolean,
-});
+  },
+  { timestamps: true }
+);
 
-module.exports = {ProductsSchema};
+module.exports = { ProductsSchema };

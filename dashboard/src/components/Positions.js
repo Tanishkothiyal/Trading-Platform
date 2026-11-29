@@ -1,55 +1,102 @@
-import React , {useState , useEffect} from "react";
-import axios from "axios";
+import React, { useContext, useEffect, useState } from "react";
 
-// import { positions } from "../data/data";
+import api, { getApiError } from "../api";
+import {
+  formatMoney,
+  formatPercent,
+  formatSignedMoney,
+} from "../format";
+import GeneralContext from "./GeneralContext";
 
 const Positions = () => {
+  const { refreshKey } = useContext(GeneralContext);
+  const [positions, setPositions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const [allPositions, setAllPositions] = useState([]);
+  useEffect(() => {
+    let active = true;
 
-  useEffect(() =>{
-    axios.get('http://localhost:3002/allProducts').then((res) => {
-      setAllPositions(res.data);
-    });
-  },[]);
+    const loadPositions = async () => {
+      setLoading(true);
+      try {
+        const { data } = await api.get("/positions");
+        if (!active) return;
+        setPositions(data?.data?.positions || []);
+        setError("");
+      } catch (requestError) {
+        if (active) {
+          setError(getApiError(requestError, "Could not load positions."));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadPositions();
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
   return (
     <>
-      <h3 className="title">Positions ({allPositions.length})</h3>
+      <h3 className="title">Positions ({positions.length})</h3>
 
-      <div className="order-table">
-        <table>
-          <tr>
-            <th>Product</th>
-            <th>Instrument</th>
-            <th>Qty.</th>
-            <th>Avg.</th>
-            <th>LTP</th>
-            <th>P&L</th>
-            <th>Chg.</th>
-          </tr>
+      {loading ? <p className="muted">Loading positions...</p> : null}
+      {error ? <p className="inline-error">{error}</p> : null}
 
-          {allPositions.map((stock, index) => {
-            const curValue = stock.price * stock.qty;
-            const isProfit = curValue - stock.avg * stock.qty >= 0.0;
-            const profClass = isProfit ? "profit" : "loss";
-            const dayClass = stock.isLoss ? "loss" : "profit";
+      {!loading && !error && positions.length === 0 ? (
+        <div className="empty-state">
+          <p>No open positions.</p>
+          <p className="muted">
+            This demo focuses on delivery holdings, so positions stay empty.
+          </p>
+        </div>
+      ) : null}
 
-            return (
-              <tr key={index}>
-                <td>{stock.product}</td>
-                <td>{stock.name}</td>
-                <td>{stock.qty}</td>
-                <td>{stock.avg.toFixed(2)}</td>
-                <td>{stock.price.toFixed(2)}</td>
-                <td className={profClass}>
-                  {(curValue - stock.avg * stock.qty).toFixed(2)}
-                </td>
-                <td className={dayClass}>{stock.day}</td>
+      {positions.length > 0 ? (
+        <div className="order-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Instrument</th>
+                <th>Qty.</th>
+                <th>Avg.</th>
+                <th>LTP</th>
+                <th>P&L</th>
+                <th>Chg.</th>
               </tr>
-            );
-          })}
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {positions.map((stock) => {
+                const price = Number(stock.price) || 0;
+                const avg = Number(stock.avg) || 0;
+                const qty = Number(stock.qty) || 0;
+                const pnl = (price - avg) * qty;
+                const profClass = pnl >= 0 ? "profit" : "loss";
+                const net =
+                  typeof stock.net === "string"
+                    ? Number.parseFloat(stock.net)
+                    : Number(stock.net);
+
+                return (
+                  <tr key={stock._id || `${stock.product}-${stock.name}`}>
+                    <td>{stock.product}</td>
+                    <td>{stock.symbol || stock.name}</td>
+                    <td>{qty}</td>
+                    <td>{formatMoney(avg)}</td>
+                    <td>{formatMoney(price)}</td>
+                    <td className={profClass}>{formatSignedMoney(pnl)}</td>
+                    <td className={profClass}>{formatPercent(net)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </>
   );
 };

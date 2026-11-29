@@ -1,35 +1,41 @@
 import React, { useState } from "react";
 
-import BuyActionWindow from "./BuyActionWindow";
-
 const GeneralContext = React.createContext({
-  openBuyWindow: (uid) => {},
-  closeBuyWindow: () => {},
+  openOrderWindow: () => {},
+  closeOrderWindow: () => {},
+  orderWindow: null,
+  refreshKey: 0,
+  refreshPortfolio: () => {},
 });
 
-export const GeneralContextProvider = (props) => {
-  const [isBuyWindowOpen, setIsBuyWindowOpen] = useState(false);
-  const [selectedStockUID, setSelectedStockUID] = useState("");
+export const GeneralContextProvider = ({ children }) => {
+  const [orderWindow, setOrderWindow] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const handleOpenBuyWindow = (uid) => {
-    setIsBuyWindowOpen(true);
-    setSelectedStockUID(uid);
+  const openOrderWindow = (symbol, mode, price) => {
+    setOrderWindow({ symbol, mode, price });
   };
 
-  const handleCloseBuyWindow = () => {
-    setIsBuyWindowOpen(false);
-    setSelectedStockUID("");
+  const closeOrderWindow = () => {
+    setOrderWindow(null);
+  };
+
+  // Pages watch refreshKey and reload after a successful order.
+  const refreshPortfolio = () => {
+    setRefreshKey((current) => current + 1);
   };
 
   return (
     <GeneralContext.Provider
       value={{
-        openBuyWindow: handleOpenBuyWindow,
-        closeBuyWindow: handleCloseBuyWindow,
+        openOrderWindow,
+        closeOrderWindow,
+        orderWindow,
+        refreshKey,
+        refreshPortfolio,
       }}
     >
-      {props.children}
-      {isBuyWindowOpen && <BuyActionWindow uid={selectedStockUID} />}
+      {children}
     </GeneralContext.Provider>
   );
 };

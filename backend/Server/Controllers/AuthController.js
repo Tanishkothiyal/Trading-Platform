@@ -1,5 +1,6 @@
 const User = require("../Models/UserModel");
 const { createSecretToken } = require("../util/SecretToken");
+const { seedNewUser } = require("../services/seedService");
 const bcrypt = require("bcryptjs");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -30,6 +31,7 @@ const publicUser = (user) => ({
   email: user.email,
   username: user.username,
   createdAt: user.createdAt,
+  funds: user.funds,
 });
 
 const sendToken = (res, user, statusCode, message) => {
@@ -96,6 +98,14 @@ module.exports.Signup = async (req, res) => {
 
     // The model's pre-save hook hashes the password exactly once.
     const user = await User.create({ email, username, password });
+
+    // Give the new account a small paper portfolio. A seed failure must not
+    // block signup, so it is logged and ignored.
+    try {
+      await seedNewUser(user._id);
+    } catch (seedError) {
+      console.error("New user seed failed:", seedError.message);
+    }
 
     return sendToken(res, user, 201, "Account created successfully. Welcome to Zerodha!");
   } catch (error) {
